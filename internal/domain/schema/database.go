@@ -3,6 +3,7 @@ package schema
 // Database represents the highest level in the domain model.
 type Database struct {
 	Unsupported        []string
+	DependencyIssues   []DependencyIssue
 	Features           []ObjectFeature
 	Dependencies       []Dependency
 	Name               string
@@ -36,4 +37,9 @@ type ObjectFeature struct {
 	Schema  string
 	Object  string
 	Feature Feature
+}
+
+// DependencyIssue identifies a catalog reference outside the local dependency graph.
+type DependencyIssue struct {
+	Schema, Object, Server, Database, RefSchema, RefObject, Reason string
 }

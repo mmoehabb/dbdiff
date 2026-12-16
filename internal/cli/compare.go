@@ -16,16 +16,17 @@ import (
 )
 
 var (
-	source           string
-	target           string
-	driver           string
-	format           string
-	output           string
-	allowDestructive bool
-	quiet            bool
-	tables           []string
-	exclude          bool
-	dataFlag         bool
+	source             string
+	target             string
+	driver             string
+	format             string
+	output             string
+	allowDestructive   bool
+	strictDependencies bool
+	quiet              bool
+	tables             []string
+	exclude            bool
+	dataFlag           bool
 )
 
 var compareCmd = &cobra.Command{
@@ -48,6 +49,7 @@ var compareCmd = &cobra.Command{
 		sourceIntrospector := mssql.NewMSSQLIntrospector(source)
 		targetIntrospector := mssql.NewMSSQLIntrospector(target)
 		differ := diff.NewSchemaDiffer()
+		differ.StrictDependencies = strictDependencies
 
 		if !quiet {
 			fmt.Fprintln(os.Stderr, "Introspecting source database...")
@@ -185,6 +187,9 @@ func init() {
 	compareCmd.Flags().StringVarP(&driver, "driver", "d", "", "DBMS driver (e.g. mssql) (required)")
 	compareCmd.Flags().StringVarP(&format, "format", "f", "sql", "Output format (sql, json, text)")
 	compareCmd.Flags().StringVarP(&output, "output", "o", "", "Output file (default is stdout)")
+	compareCmd.Flags().BoolVar(&strictDependencies, "strict-dependencies", false, "Fail on unresolved or external dependencies")
+	compareCmd.Flags().Bool("ignore-external-dependencies", false, "Continue with warnings and omit affected changes (default behavior)")
+	compareCmd.MarkFlagsMutuallyExclusive("strict-dependencies", "ignore-external-dependencies")
 	compareCmd.Flags().BoolVar(&allowDestructive, "allow-destructive", false, "Allow destructive operations like DROP TABLE")
 	compareCmd.Flags().BoolVarP(&quiet, "quiet", "q", false, "Suppress progress messages")
 	compareCmd.Flags().StringSliceVar(&tables, "tables", []string{}, "Comma-separated list of tables to include (e.g., dbo.users,dbo.orders)")

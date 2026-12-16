@@ -21,9 +21,17 @@ Options:
 - `--tables dbo.Articles,dbo.ArticleViews`: compare selected tables, including their columns, indexes, constraints, triggers, and supported properties.
 - `--exclude`: exclude the tables listed by `--tables`.
 - `--data`: include row synchronization for supported tables with compatible primary keys.
+- `--ignore-external-dependencies` explicitly selects the default behavior of continuing with warnings.
+- `--strict-dependencies` stops comparison on unresolved or external dependencies with exit code `2`. The two dependency flags are mutually exclusive.
 - `--quiet`: suppress progress messages, while retaining errors and omission warnings.
 
-Exit codes are `0` for no differences, `1` for differences (including changes omitted without `--allow-destructive`), `2` for errors, and `3` for an incomplete comparison or migration because unsupported changes or data synchronization were omitted. Output is still written for exit code `3`.
+Exit codes are `0` for no differences, `1` for differences (including changes omitted without `--allow-destructive`), `2` for errors, and `3` for an incomplete comparison or migration including when dependency warnings are the only finding. Output is still written for exit code `3`.
+
+## External and unresolved dependencies
+
+By default, a missing schema or object name, a linked server reference, or an explicit database qualifier produces a warning and exit code `3`. Even a qualifier naming the source database can still point there when the definition runs on the target. Identical warnings are reported once per database side. Table filters retain database-wide dependency warnings.
+
+The plan omits changes to affected objects, known consumers, and tables whose triggers are affected. It also skips data sync on those tables. Independent changes remain available. Review the referenced names before applying partial output. SQL Server metadata may omit runtime dependencies such as dynamic SQL.
 
 ## Migration safety
 
@@ -43,7 +51,7 @@ Special properties do not by themselves prevent schema comparison. Unchanged tem
 
 Capability checks apply to proposed operations, including dependency rebuilds. Operations that cannot preserve a feature are omitted together with their atomic change group and dependent operations; independent safe changes remain executable. For example, adding an unrelated ordinary column can preserve a primary key's fill factor, while rebuilding that primary key requires an explicit migration. Temporal, replicated, partitioned, memory-optimized, graph, CDC, and row-level-security tables use conservative rules for DDL. Unsupported table creation, storage changes, function-kind changes, identity/computed transformations, and affected schema-bound dependencies or standalone statistics also require explicit migrations. Function alterations and drops are also omitted while a target schema-bound security policy references them. Supported table and index creation explicitly uses `PRIMARY` storage.
 
-SQL comments, text output, JSON, and stderr identify omitted changes. Unsupported omissions set `incomplete` and exit code `3`; `--allow-destructive` cannot enable them. This is a partial migration, so applying it does not imply that the databases will fully converge. Missing permissions, unreadable metadata, unresolved external dependencies, unsupported extended property types or levels, case-only renames, and cyclic schema dependencies still produce errors. This is a schema/data tool, not a full database backup or a security/principal migration tool.
+SQL comments, text output, JSON, and stderr identify omitted changes. Unsupported omissions set `incomplete` and exit code `3`; `--allow-destructive` cannot enable them. This is a partial migration, so applying it does not imply that the databases will fully converge. Missing permissions, unreadable metadata, unsupported extended property types or levels, case-only renames, and cyclic schema dependencies still produce errors. This is a schema/data tool, not a full database backup or a security/principal migration tool.
 
 Data synchronization supports new tables and ordinary existing tables with compatible, writable primary keys. Tables with unsafe special features (including temporal history tables, replication, masking/security policies, and disabled or untrusted constraints/indexes) are skipped before reading data. Data changes on tables with omitted schema changes and their connected foreign-key components are also skipped to prevent cascades into omitted tables, with an incomplete result. It preserves binary values, UUIDs, and temporal offsets, excludes generated/computed columns from writes, and rejects keyless synchronization, text primary keys requiring collation-aware matching, cyclic/self-referencing foreign keys, and unsupported unique/referenced-key transitions. Data is read into memory; use table selection for large databases. Quiesce concurrent schema/data changes while comparing and applying a migration.
 

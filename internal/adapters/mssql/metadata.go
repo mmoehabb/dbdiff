@@ -67,7 +67,21 @@ func (i *MSSQLIntrospector) loadSafetyMetadata(ctx context.Context, db *sql.DB, 
 			return err
 		}
 		if !rs.Valid || !rn.Valid || rd.Valid || server.Valid {
-			d.Unsupported = append(d.Unsupported, fmt.Sprintf("unresolved/external dependency from %s.%s", sn.String, n.String))
+			if !sn.Valid || !n.Valid {
+				return fmt.Errorf("cannot identify owner of dependency on %s.%s", rs.String, rn.String)
+			}
+			reason := "unresolved schema or object"
+			switch {
+			case server.Valid:
+				reason = "linked server reference"
+			case rd.String == d.Name && rd.Valid:
+				reason = "explicit database qualifier may point outside the destination"
+			case rd.Valid:
+				reason = "cross-database reference"
+			}
+			d.DependencyIssues = append(d.DependencyIssues, schema.DependencyIssue{
+				Schema: sn.String, Object: n.String, Server: server.String, Database: rd.String, RefSchema: rs.String, RefObject: rn.String, Reason: reason,
+			})
 			continue
 		}
 		d.Dependencies = append(d.Dependencies, schema.Dependency{Schema: sn.String, Object: n.String, RefSchema: rs.String, RefObject: rn.String, SchemaBound: bound, ReferencingType: referencingType})
