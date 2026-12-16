@@ -7,7 +7,7 @@ import (
 )
 
 // SchemaDiffer implements ports.Differ
-type SchemaDiffer struct{}
+type SchemaDiffer struct{ StrictDependencies bool }
 
 // NewSchemaDiffer creates a new instance of SchemaDiffer.
 func NewSchemaDiffer() *SchemaDiffer {
@@ -27,6 +27,9 @@ func (d *SchemaDiffer) Compare(source, target *schema.Database) (*MigrationPlan,
 	}
 
 	if err := validateSchemas(source, target); err != nil {
+		return nil, err
+	}
+	if err := plan.reportDependencies(source, target, d.StrictDependencies); err != nil {
 		return nil, err
 	}
 	originalTarget := target

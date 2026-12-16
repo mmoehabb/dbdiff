@@ -202,6 +202,7 @@ func (p *MigrationPlan) restrictCapabilities(source, target *schema.Database) {
 		}
 	}
 
+	p.blockDependencyIssues(source, target, blocked)
 	if len(blocked) > 0 {
 		p.Incomplete = true
 		p.omitGroups(blocked)
